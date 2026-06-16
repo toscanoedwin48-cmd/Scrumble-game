@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scramble</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0f0e17;
+    --surface: #1a1828;
+    --card: #221f35;
+    --accent: #7c6af7;
+    --accent2: #f5a623;
+    --green: #2ecc71;
+    --red: #e74c3c;
+    --text: #fffffe;
+    --muted: #a7a9be;
+    --radius: 14px;
+  }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  /* SCREENS */
+  .screen { display: none; flex-direction: column; align-items: center; min-height: 100vh; padding: 2rem 1rem; }
+  .screen.active { display: flex; }
+
+  /* LOGO */
+  .logo { font-size: 2rem; font-weight: 900; letter-spacing: -1px; margin-bottom: .3rem; }
+  .logo span { color: var(--accent); }
+
+  /* ── HOME SCREEN ── */
+  #home { justify-content: center; text-align: center; gap: 2rem; }
+  #home h2 { font-size: 1.1rem; color: var(--muted); font-weight: 400; }
+  .home-tiles { display: flex; gap: 10px; justify-content: center; margin: .5rem 0; flex-wrap: wrap; }
+  .home-tile { width: 52px; height: 52px; background: var(--card); border: 2px solid rgba(124,106,247,.4); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; font-weight: 800; animation: pop .5s ease both; }
+  @keyframes pop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; width: 100%; max-width: 420px; }
+  .mode-card { background: var(--card); border: 1.5px solid rgba(255,255,255,.08); border-radius: var(--radius); padding: 1.5rem 1rem; cursor: pointer; transition: border-color .2s, transform .15s; text-align: left; }
+  .mode-card:hover { border-color: var(--accent); transform: translateY(-3px); }
+  .mode-icon { font-size: 1.8rem; margin-bottom: .6rem; }
+  .mode-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: .3rem; }
+  .mode-card p { font-size: .8rem; color: var(--muted); }
+  .best-badge { font-size: .75rem; color: var(--accent2); margin-top: .4rem; font-weight: 700; }
+
+  /* ── GAME SCREEN ── */
+  #game { gap: 0; padding: 0; }
+  .game-header { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.5rem; border-bottom: 1px solid rgba(255,255,255,.07); }
+  .game-header .logo { font-size: 1.3rem; margin: 0; }
+  .hud { display: flex; gap: 1.5rem; align-items: center; }
+  .hud-item { text-align: center; }
+  .hud-val { font-size: 1.4rem; font-weight: 900; color: var(--accent); }
+  .hud-lbl { font-size: .65rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+  #timer-bar-wrap { width: 100%; height: 4px; background: rgba(255,255,255,.08); }
+  #timer-bar { height: 4px; background: var(--accent); transition: width .5s linear, background .5s; }
+
+  .game-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem 1rem; gap: 1.2rem; width: 100%; max-width: 480px; margin: 0 auto; }
+
+  /* Word display */
+  .word-display { font-size: 1.6rem; font-weight: 800; letter-spacing: 6px; min-height: 2.5rem; color: var(--text); transition: color .2s; }
+  .word-display.correct { color: var(--green); }
+  .word-display.wrong { color: var(--red); animation: shake .3s ease; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+
+  /* Score pop */
+  .score-pop { font-size: 1.1rem; font-weight: 800; color: var(--accent2); min-height: 1.6rem; opacity: 0; transition: opacity .2s; }
+  .score-pop.show { opacity: 1; animation: floatUp .8s ease forwards; }
+  @keyframes floatUp { 0%{opacity:1;transform:translateY(0)} 100%{opacity:0;transform:translateY(-24px)} }
+
+  /* Tiles */
+  .tiles-wrap { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .tile { width: 58px; height: 58px; background: var(--card); border: 2px solid rgba(124,106,247,.35); border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; font-size: 1.5rem; font-weight: 800; position: relative; transition: background .12s, border-color .12s, transform .1s; user-select: none; -webkit-user-select: none; }
+  .tile:hover { background: rgba(124,106,247,.15); border-color: var(--accent); }
+  .tile.selected { background: var(--accent); border-color: var(--accent); color: #fff; transform: scale(1.07); }
+  .tile.used { opacity: .25; pointer-events: none; }
+  .tile .pts { position: absolute; bottom: 4px; right: 5px; font-size: .5rem; font-weight: 700; opacity: .7; }
+
+  /* Action buttons */
+  .actions { display: flex; gap: .8rem; }
+  .btn { padding: .6rem 1.4rem; border-radius: 9px; font-size: .9rem; font-weight: 700; cursor: pointer; transition: transform .12s, opacity .15s; border: none; }
+  .btn:hover { opacity: .85; transform: translateY(-1px); }
+  .btn:active { transform: scale(.97); }
+  .btn-accent { background: var(--accent); color: #fff; }
+  .btn-outline { background: transparent; border: 1.5px solid rgba(255,255,255,.2); color: var(--text); }
+  .btn-outline:hover { border-color: var(--accent); }
+  .btn-sm { padding: .45rem 1rem; font-size: .8rem; }
+
+  /* Found words */
+  .found-wrap { width: 100%; }
+  .found-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: .5rem; }
+  .found-list { display: flex; flex-wrap: wrap; gap: 6px; min-height: 32px; }
+  .found-chip { background: rgba(124,106,247,.18); border: 1px solid rgba(124,106,247,.3); border-radius: 20px; padding: 3px 10px; font-size: .8rem; font-weight: 700; color: var(--accent); }
+
+  /* Round info */
+  .round-info { font-size: .8rem; color: var(--muted); }
+
+  /* ── RESULT SCREEN ── */
+  #result { justify-content: center; text-align: center; gap: 1.5rem; }
+  .result-emoji { font-size: 4rem; }
+  #result h2 { font-size: 2rem; font-weight: 900; letter-spacing: -1px; }
+  .result-score { font-size: 4rem; font-weight: 900; color: var(--accent); line-height: 1; }
+  .result-sub { color: var(--muted); font-size: .9rem; }
+  .result-words { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 360px; }
+  .result-btns { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
+  .new-record { background: rgba(245,166,35,.15); border: 1.5px solid var(--accent2); border-radius: 10px; padding: .6rem 1.4rem; color: var(--accent2); font-weight: 700; font-size: .9rem; }
+
+  /* Nav back */
+  .back-btn { display: flex; align-items: center; gap: .4rem; color: var(--muted); background: none; border: none; cursor: pointer; font-size: .9rem; padding: .5rem; }
+  .back-btn:hover { color: var(--text); }
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="home" class="screen active">
+  <div class="logo">Scr<span>am</span>ble</div>
+  <div class="home-tiles">
+    <div class="home-tile" style="animation-delay:.05s">S</div>
+    <div class="home-tile" style="animation-delay:.1s;color:var(--accent2)">C</div>
+    <div class="home-tile" style="animation-delay:.15s">R</div>
+    <div class="home-tile" style="animation-delay:.2s;color:var(--accent2)">A</div>
+    <div class="home-tile" style="animation-delay:.25s">M</div>
+    <div class="home-tile" style="animation-delay:.3s;color:var(--accent2)">B</div>
+    <div class="home-tile" style="animation-delay:.35s">L</div>
+    <div class="home-tile" style="animation-delay:.4s;color:var(--accent2)">E</div>
+  </div>
+  <h2>Ordena letras, forma palabras, gana puntos</h2>
+  <div class="mode-grid">
+    <div class="mode-card" onclick="startGame('classic')">
+      <div class="mode-icon">⚡</div>
+      <h3>Clásico</h3>
+      <p>90 seg · forma todas las palabras posibles</p>
+      <div class="best-badge" id="best-classic"></div>
+    </div>
+    <div class="mode-card" onclick="startGame('blitz')">
+      <div class="mode-icon">🔥</div>
+      <h3>Blitz</h3>
+      <p>45 seg · más rápido, más puntos</p>
+      <div class="best-badge" id="best-blitz"></div>
+    </div>
+    <div class="mode-card" onclick="startGame('zen')">
+      <div class="mode-icon">🧘</div>
+      <h3>Zen</h3>
+      <p>Sin tiempo · juega a tu ritmo</p>
+      <div class="best-badge" id="best-zen"></div>
+    </div>
+    <div class="mode-card" onclick="startGame('challenge')">
+      <div class="mode-icon">🏆</div>
+      <h3>Desafío</h3>
+      <p>3 rondas · puntuación acumulada</p>
+      <div class="best-badge" id="best-challenge"></div>
+    </div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="game" class="screen">
+  <div class="game-header">
+    <button class="back-btn" onclick="goHome()">← Inicio</button>
+    <div class="logo">Scr<span>am</span>ble</div>
+    <div class="hud">
+      <div class="hud-item"><div class="hud-val" id="hud-score">0</div><div class="hud-lbl">Puntos</div></div>
+      <div class="hud-item"><div class="hud-val" id="hud-timer">—</div><div class="hud-lbl">Tiempo</div></div>
+    </div>
+  </div>
+  <div id="timer-bar-wrap"><div id="timer-bar"></div></div>
+
+  <div class="game-body">
+    <div class="round-info" id="round-info"></div>
+    <div class="word-display" id="word-display">_</div>
+    <div class="score-pop" id="score-pop"></div>
+    <div class="tiles-wrap" id="tiles-wrap"></div>
+    <div class="actions">
+      <button class="btn btn-outline btn-sm" onclick="clearSelection()">✕ Borrar</button>
+      <button class="btn btn-accent btn-sm" onclick="submitWord()">✓ Enviar</button>
+      <button class="btn btn-outline btn-sm" onclick="shuffleTiles()">↺ Mezclar</button>
+    </div>
+    <div class="found-wrap">
+      <div class="found-label">Palabras encontradas</div>
+      <div class="found-list" id="found-list"></div>
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="endGame()" style="margin-top:.5rem">Terminar ronda</button>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div id="result" class="screen">
+  <div class="logo">Scr<span>am</span>ble</div>
+  <div class="result-emoji" id="result-emoji">🎉</div>
+  <h2 id="result-title">¡Excelente!</h2>
+  <div class="result-score" id="result-score">0</div>
+  <div class="result-sub" id="result-sub">puntos</div>
+  <div id="new-record-badge" style="display:none" class="new-record">🏆 ¡Nuevo récord personal!</div>
+  <div class="result-words" id="result-words"></div>
+  <div class="result-btns">
+    <button class="btn btn-accent" onclick="startGame(currentMode)">Jugar de nuevo</button>
+    <button class="btn btn-outline" onclick="goHome()">Inicio</button>
+  </div>
+</div>
+
+<script>
+// ── WORD BANK ──
+// Each puzzle: {letters, valid words, pts per letter}
+const LETTER_PTS = {A:1,E:1,I:1,O:1,U:1,L:1,N:1,R:1,S:1,T:1,D:2,G:2,B:3,C:3,M:3,P:3,F:4,H:4,V:4,Y:4,Q:5,Z:5,X:8,J:8};
+
+const PUZZLES = [
+  // ── ORIGINALES MEJORADOS ──
+  { letters: ['C','A','S','A','R','I','N'], words: ['CASA','RISA','CANA','NARIZ','CRIN','INCA','ANIS','SARI','CASAR','ARINAS','CRIAS','SACRA','RANI','ACINAR','CARA','ARIA','ARIC'] },
+  { letters: ['P','E','L','O','T','A','S'], words: ['PELO','PALO','PLATO','TELA','LOTE','APTO','LATE','SALTO','TAPAS','PELOS','POLEAS','PLATE','ETAPA','POSTA','ALTOS','OPALES','LATOP','OPAL','PALES','TOLAS','ATOLE','TOPES'] },
+  { letters: ['M','A','R','E','S','I','N'], words: ['MARE','RAMEN','RIMA','MINAS','ANIME','MARES','SIREN','REINA','MIREN','SIERMA','ANIMES','REINAS','ARMES','RAINES','SEMINA','MISER','MAREI'] },
+  { letters: ['F','L','O','R','E','S','A'], words: ['FLOR','FARO','LOSA','FLORA','FRESA','SOLAR','LORES','FAROE','FLACOS','FLOREA','AROLES','ROLEAS','FLORAS','ALOSE','FLORES','RESALO','FOLES','ARLES'] },
+  { letters: ['B','U','E','N','A','S','T'], words: ['BUENA','SETA','ATUN','NUBE','BUEN','UNAS','SUENA','BAUTEN','BEATS','BUENAS','SAUTE','TUNEA','TABUEN','BUENAS','NUBES','BEATUS'] },
+  { letters: ['V','I','D','A','S','L','E'], words: ['VIDA','ISLA','DIVA','VALE','VELAS','IDEAL','VIDAS','AVILES','DESVALI','SALIVE','EVALID','VEDAS','LIEVA','DESVIA','AVISLED','VALID'] },
+  { letters: ['G','R','A','N','D','E','S'], words: ['GRANDE','SENDA','RANDE','SEDAN','DARES','NADER','RANGO','GRADOS','GRANDE','SENDAS','GRANDS','GARDES','SANDER','GARDEN','RANGED','NERGAS'] },
+  { letters: ['M','O','N','T','A','Ñ','A'], words: ['MANTA','TOMAN','ANOTA','MANO','NOTA','MOTAN','AMONTA','MAÑANA','NOTAN','TONMAN','NOTAM'] },
+  { letters: ['C','O','L','O','R','E','S'], words: ['COLOR','ROLES','COLES','COLE','CORES','COREL','LORE','COLEO','COLORE','COLORES','RESOL','CORSE','SCORE','LOSER','ORCEL'] },
+  { letters: ['J','U','E','G','O','S','L'], words: ['JUEGO','GOLES','JUGOS','SUELO','JUEGOS','GOSEL','JOLES','GOLES','JUEGO','OGLE','GLOSE'] },
+
+  // ── NUEVOS PUZZLES ──
+  { letters: ['T','I','E','M','P','O','S'], words: ['TIEMPO','MOTES','SITIO','POTES','TOPES','ESPITO','TIEMPOS','POSIT','EMITOS','ОМЕТP','POSTE','MOIST','ESTIMO','PESO','PISO'] },
+  { letters: ['L','U','Z','A','R','E','S'], words: ['LUZ','LAZOS','REZA','SUELO','LAZUR','SALEZ','AZURES','REZAL','LAZES','ALZE','ZUELAS','ALUCES'] },
+  { letters: ['C','I','U','D','A','D','E'], words: ['CIUDAD','CUIDA','ACUDE','DICUA','EDUCA','CAUDE','ACUDIE','ADUCI','ADUCE','DUCIA'] },
+  { letters: ['P','A','L','A','B','R','A'], words: ['PALA','PARA','ALBA','BALA','LABRA','TABLA','PALABA','LABAR','PRABAL','BALAR','PALAB','LABARA','ARLAB'] },
+  { letters: ['C','O','R','A','Z','O','N'], words: ['CORAZ','RACON','NAZO','CORZO','RANZO','CARZON','CORAZON','ANCOR','NORAC','CORAN'] },
+  { letters: ['E','S','P','A','C','I','O'], words: ['ESPACIO','PACES','COPIA','OPACE','EPICO','COSPE','SPACIO','COPAIS','POSEIA','PACEI','COPAS','ESPACI','ACOPIES'] },
+  { letters: ['M','U','S','I','C','A','L'], words: ['MUSICA','CLIMAS','LAICOS','MALICS','CALIMS','ALMUCS','MUSICAL','ACUILS','CLAMUS','CAMILS'] },
+  { letters: ['N','O','C','H','E','S','A'], words: ['NOCHE','OCASE','SACHE','HONES','CANOS','NACOS','NOCHES','CHANES','CANOES','SHONE','OCHA','CHOAS'] },
+  { letters: ['V','I','A','J','E','R','O'], words: ['VIAJE','VIEJO','JAVIER','VIRAJE','OJEAR','OVEJA','AJOVAR','VIREO','JIREO','JAREO','VIAJERO'] },
+  { letters: ['D','U','L','C','E','S','A'], words: ['DULCE','DUELS','ACUDES','CLADES','CALDES','DULCES','ESCUDA','CAULES','CAUDLES','DELUCA','ESCUDAL'] },
+  { letters: ['P','L','A','Y','A','S','I'], words: ['PLAYA','ISLA','PISA','LAYAS','ALIAS','PLAYAS','LAISY','PALIS','YALIS','YAIPS'] },
+  { letters: ['R','E','L','O','J','E','S'], words: ['RELOJ','RELOJES','OJEREL','OJELES','LEJOS','LOJES','JOLES','LEJORS','OJELES'] },
+  { letters: ['A','M','I','G','O','S','T'], words: ['AMIGO','GATOS','ISAMO','AMIGOS','MAGOTS','TIGOMA','SOGAMI','MOTGAS','MAOIST','GOMITAS'] },
+  { letters: ['C','A','M','I','N','O','S'], words: ['CAMINO','CASINO','MICONS','CAMINOS','CASINOM','MONICS','MOSAICO','ICONMAS','CAMINOS'] },
+  { letters: ['S','O','L','D','A','D','O'], words: ['SOLDA','DALDO','ALDOS','SALOD','SOLDADO','DLOADS','SALDO','ALODS','DOLADS','ODALS'] },
+  { letters: ['T','R','O','P','I','C','A'], words: ['TROPIC','CAPITAL','COPAIT','PICARO','TAPIRO','TOPICA','CAROIT','ATROPIC','CARITO','COPIAT'] },
+  { letters: ['H','E','R','M','A','N','O'], words: ['HERMANO','HOMBRE','MORAN','AMOR','ROMAN','NORMA','HERMON','OHMAR','MORAN','MAHONE','ARMONHE'] },
+  { letters: ['E','S','C','U','E','L','A'], words: ['ESCUELA','SEQUEL','CLAUSE','LAQUES','ECULAS','CASUEL','LAECES','SCUELA','ACUELS','CAULES'] },
+  { letters: ['P','R','I','M','E','R','A'], words: ['PRIMER','PRIMERA','IMPERA','REMAIP','PREMIA','RAPIER','PIRAEM','IMPARE','PRIMAE','MAIPER'] },
+  { letters: ['V','E','R','A','N','O','S'], words: ['VERANO','AVONES','VERANOS','NOVARES','SORAVE','NORAVES','VEARONS','NAOVES','RANOVA','OSVANER'] },
+  { letters: ['C','E','R','E','Z','A','S'], words: ['CEREZA','CEREZAS','REACES','SECARE','CEZAR','ZARACE','CREASE','CEREAR','ACERSE','ZAREES'] },
+  { letters: ['D','I','N','E','R','O','S'], words: ['DINERO','NOIRES','NORDIES','DINEROS','RONDEIS','SENDIR','ONDIRE','IRONDE','NORIED','SONRIDE'] },
+  { letters: ['F','U','T','B','O','L','E'], words: ['FUTBOL','BOLEOT','FLOTE','BOLETO','FLOTEB','FOETUBL','TEBOLF','LOBEUF','FUETBOL','FOULBET'] },
+  { letters: ['M','O','N','T','A','Ñ','A'], words: ['MANO','NOTA','TOMAN','ANOTA','MANTA','MOTAN','AMONTA','NOTAN','TONMAN'] },
+  { letters: ['A','R','B','O','L','E','S'], words: ['ARBOL','ARBOLES','LABROS','BORALES','ARBOLES','LOBARES','BORALES','LOBERS','BRAOLES','LOBES'] },
+  { letters: ['C','A','L','I','E','N','T'], words: ['CLIENTE','CALIENTE','LATINCE','INCLATE','LACTINE','TECLAIN','ATILCEN','CLIENTA','INCLEAT','CATLINE'] },
+  { letters: ['S','O','M','B','R','E','R'], words: ['SOMBRE','REMBER','BORMES','ROMBES','SOMBRER','ROMBERS','BREMORS','MESROB','REMOBS','SOMBRER'] },
+  { letters: ['P','A','T','R','I','A','S'], words: ['PATRIA','TAPIAS','RAPIST','ATIRAS','PATRIAS','TAPIRS','PIRATA','PARITA','ARISTA','TAPIAR'] },
+  { letters: ['C','O','N','O','C','E','R'], words: ['CONOCER','CORNEO','RECONO','CORNOE','CONORE','NOCERO','RECONO','OCORNE','CONCER','RONCES'] },
+  { letters: ['L','I','B','R','E','T','A'], words: ['LIBRETA','IRABLE','TIBAREL','ITABLE','RETILAB','BERTILA','LIBATER','TABLIRE','BILTARE','LIBERAL'] },
+  { letters: ['V','O','L','C','A','N','E'], words: ['VOLCAN','ENCOLA','NOVELA','ALCOVE','CANOLE','CONVALE','VOLCANE','ENCOLVA','LACOVEN','NOVACLE'] },
+  { letters: ['M','I','R','A','D','A','S'], words: ['MIRADA','ADMIRAS','MIRADAS','DIARAMS','ADMIRAS','RADIMAS','DIASMAR','MADRISA','DISARAM','MIRADAS'] },
+  { letters: ['C','A','B','A','L','L','O'], words: ['CABALLO','CALBOL','LABCOA','COLLBA','COBALLA','BALCOL','ALCOB','CABLO','BALLCO','LOCABALL'] },
+  { letters: ['T','E','L','E','F','O','N'], words: ['TELEFON','FOLENET','FLOTENE','NETFOLE','TELEFO','TOELFEN','FONELET','NOLFETE','LEFOTEN','TELFONE'] },
+];
+
+
+// ── STATE ──
+let currentMode = 'classic';
+let score = 0;
+let foundWords = [];
+let selectedIdx = [];
+let currentPuzzle = null;
+let tileOrder = [];
+let timerSec = 90;
+let timerInterval = null;
+let roundNum = 1;
+let totalRounds = 1;
+let challengeScore = 0;
+let bests = JSON.parse(localStorage.getItem('scramble_bests') || '{}');
+
+// ── INIT ──
+updateBestBadges();
+
+function updateBestBadges() {
+  ['classic','blitz','zen','challenge'].forEach(m => {
+    const el = document.getElementById('best-' + m);
+    if (el && bests[m]) el.textContent = 'Récord: ' + bests[m] + ' pts';
+  });
+}
+
+function saveBest(mode, pts) {
+  if (!bests[mode] || pts > bests[mode]) {
+    bests[mode] = pts;
+    localStorage.setItem('scramble_bests', JSON.stringify(bests));
+    return true;
+  }
+  return false;
+}
+
+// ── NAVIGATION ──
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function goHome() {
+  clearInterval(timerInterval);
+  updateBestBadges();
+  showScreen('home');
+}
+
+// ── GAME START ──
+function startGame(mode) {
+  currentMode = mode;
+  score = 0;
+  foundWords = [];
+  challengeScore = 0;
+  roundNum = 1;
+  totalRounds = mode === 'challenge' ? 3 : 1;
+  startRound();
+  showScreen('game');
+}
+
+function startRound() {
+  clearInterval(timerInterval);
+  selectedIdx = [];
+  foundWords = [];
+
+  currentPuzzle = PUZZLES[Math.floor(Math.random() * PUZZLES.length)];
+  tileOrder = currentPuzzle.letters.map((_, i) => i);
+
+  if (currentMode === 'challenge') {
+    document.getElementById('round-info').textContent = 'Ronda ' + roundNum + ' de ' + totalRounds;
+  } else {
+    document.getElementById('round-info').textContent = '';
+  }
+
+  document.getElementById('hud-score').textContent = score;
+  document.getElementById('word-display').textContent = '_';
+  document.getElementById('word-display').className = 'word-display';
+  document.getElementById('found-list').innerHTML = '';
+  document.getElementById('score-pop').textContent = '';
+  document.getElementById('score-pop').className = 'score-pop';
+
+  renderTiles();
+  setupTimer();
+}
+
+// ── TIMER ──
+function setupTimer() {
+  const bar = document.getElementById('timer-bar');
+  const hudTimer = document.getElementById('hud-timer');
+
+  if (currentMode === 'zen') {
+    hudTimer.textContent = '∞';
+    bar.style.width = '100%';
+    bar.style.background = 'var(--accent)';
+    return;
+  }
+
+  timerSec = currentMode === 'blitz' ? 45 : 90;
+  const maxSec = timerSec;
+
+  hudTimer.textContent = timerSec;
+  bar.style.width = '100%';
+  bar.style.background = 'var(--accent)';
+
+  timerInterval = setInterval(() => {
+    timerSec--;
+    hudTimer.textContent = timerSec;
+    const pct = (timerSec / maxSec) * 100;
+    bar.style.width = pct + '%';
+    bar.style.background = timerSec < 15 ? 'var(--red)' : timerSec < 30 ? 'var(--accent2)' : 'var(--accent)';
+    if (timerSec <= 0) {
+      clearInterval(timerInterval);
+      endGame();
+    }
+  }, 1000);
+}
+
+// ── TILES ──
+function renderTiles() {
+  const wrap = document.getElementById('tiles-wrap');
+  wrap.innerHTML = '';
+  tileOrder.forEach((origIdx, pos) => {
+    const letter = currentPuzzle.letters[origIdx];
+    const pts = LETTER_PTS[letter] || 1;
+    const div = document.createElement('div');
+    div.className = 'tile' + (selectedIdx.includes(origIdx) ? ' selected' : '');
+    div.innerHTML = letter + '<span class="pts">' + pts + '</span>';
+    div.onclick = () => toggleTile(origIdx);
+    wrap.appendChild(div);
+  });
+}
+
+function toggleTile(idx) {
+  if (selectedIdx.includes(idx)) {
+    selectedIdx = selectedIdx.filter(i => i !== idx);
+  } else {
+    selectedIdx.push(idx);
+  }
+  updateWordDisplay();
+  renderTiles();
+}
+
+function updateWordDisplay() {
+  const word = selectedIdx.map(i => currentPuzzle.letters[i]).join('');
+  const el = document.getElementById('word-display');
+  el.className = 'word-display';
+  el.textContent = word || '_';
+}
+
+function clearSelection() {
+  selectedIdx = [];
+  updateWordDisplay();
+  renderTiles();
+}
+
+function shuffleTiles() {
+  for (let i = tileOrder.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [tileOrder[i], tileOrder[j]] = [tileOrder[j], tileOrder[i]];
+  }
+  clearSelection();
+}
+
+// ── WORD VALIDATION ──
+function calcScore(word) {
+  return word.split('').reduce((s, l) => s + (LETTER_PTS[l] || 1), 0) + (word.length >= 6 ? 5 : word.length >= 5 ? 2 : 0);
+}
+
+function submitWord() {
+  const word = selectedIdx.map(i => currentPuzzle.letters[i]).join('');
+  if (word.length < 3) { flash('wrong', '¡Mínimo 3 letras!'); return; }
+  if (foundWords.includes(word)) { flash('wrong', '¡Ya encontrada!'); return; }
+
+  const valid = currentPuzzle.words.some(w => w === word);
+  if (valid) {
+    const pts = calcScore(word);
+    score += pts;
+    foundWords.push(word);
+    document.getElementById('hud-score').textContent = score;
+    flashCorrect(word, pts);
+    addFoundChip(word, pts);
+  } else {
+    flash('wrong', '✕ No válida');
+  }
+  clearSelection();
+}
+
+function flash(cls, msg) {
+  const el = document.getElementById('word-display');
+  el.textContent = msg;
+  el.className = 'word-display ' + cls;
+  setTimeout(() => { el.textContent = '_'; el.className = 'word-display'; }, 800);
+}
+
+function flashCorrect(word, pts) {
+  const el = document.getElementById('word-display');
+  el.textContent = word;
+  el.className = 'word-display correct';
+  const pop = document.getElementById('score-pop');
+  pop.textContent = '+' + pts + ' pts';
+  pop.className = 'score-pop show';
+  setTimeout(() => { el.textContent = '_'; el.className = 'word-display'; pop.className = 'score-pop'; }, 900);
+}
+
+function addFoundChip(word, pts) {
+  const list = document.getElementById('found-list');
+  const chip = document.createElement('div');
+  chip.className = 'found-chip';
+  chip.textContent = word + ' +' + pts;
+  list.appendChild(chip);
+}
+
+// ── END ──
+function endGame() {
+  clearInterval(timerInterval);
+
+  if (currentMode === 'challenge' && roundNum < totalRounds) {
+    challengeScore += score;
+    score = challengeScore;
+    roundNum++;
+    startRound();
+    return;
+  }
+
+  if (currentMode === 'challenge') score += challengeScore;
+
+  const isNew = saveBest(currentMode, score);
+  showResult(score, isNew);
+}
+
+function showResult(pts, isNew) {
+  document.getElementById('result-score').textContent = pts;
+  const words = foundWords.length;
+  let emoji = '😅', title = '¡Sigue intentando!';
+  if (pts >= 60) { emoji = '🏆'; title = '¡Increíble!'; }
+  else if (pts >= 35) { emoji = '🎉'; title = '¡Excelente!'; }
+  else if (pts >= 15) { emoji = '👍'; title = '¡Bien hecho!'; }
+  else if (words > 0) { emoji = '😊'; title = '¡Buen intento!'; }
+  document.getElementById('result-emoji').textContent = emoji;
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-sub').textContent = words + ' palabra' + (words !== 1 ? 's' : '') + ' encontrada' + (words !== 1 ? 's' : '');
+  document.getElementById('new-record-badge').style.display = isNew ? 'block' : 'none';
+
+  const wrap = document.getElementById('result-words');
+  wrap.innerHTML = '';
+  foundWords.forEach(w => {
+    const chip = document.createElement('div');
+    chip.className = 'found-chip';
+    chip.textContent = w;
+    wrap.appendChild(chip);
+  });
+
+  showScreen('result');
+  updateBestBadges();
+}
+
+// Keyboard support
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('game').classList.contains('active')) return;
+  if (e.key === 'Enter') { submitWord(); return; }
+  if (e.key === 'Escape' || e.key === 'Backspace') { clearSelection(); return; }
+  const letter = e.key.toUpperCase();
+  if (letter.length === 1 && /[A-ZÁÉÍÓÚÑ]/.test(letter)) {
+    const idx = tileOrder.find(i => currentPuzzle.letters[i] === letter && !selectedIdx.includes(i));
+    if (idx !== undefined) { selectedIdx.push(idx); updateWordDisplay(); renderTiles(); }
+  }
+});
+</script>
+</body>
+</html>
